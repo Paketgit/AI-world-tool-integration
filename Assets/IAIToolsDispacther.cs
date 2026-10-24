@@ -1,6 +1,8 @@
-using UnityEngine;
+using System;
 
-public interface IAIToolsDispacther
+public interface IAITools
 {
-    public void CreateBoxAt(float x, float y, float z);
+    public string CreateBoxAt(float x, float y, float z, string name);
+    public bool SetObjNewPosByName(String objName, float x, float y, float z);
+
 }

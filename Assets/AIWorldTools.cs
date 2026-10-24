@@ -4,8 +4,9 @@ using Microsoft.SemanticKernel.ChatCompletion;
 using Microsoft.SemanticKernel.Connectors.OpenAI;
 using System.ComponentModel;
 using System.Threading;
+using System;
 
-public class AIWorldTools
+public class AIWorldTools : IAITools
 {
     public AIWorldTools()
     {
@@ -13,16 +14,23 @@ public class AIWorldTools
     }
 
 
-    [KernelFunction, Description("Создаёт коробку на координатах X Y Z, на вход X Y Z")]
-    public void CreateBoxAt(float x, float y, float z)
+    [KernelFunction, Description(
+    "Создаёт НОВУЮ коробку в координатах X Y Z с именем. " +
+    "Используй ТОЛЬКО когда пользователь просит создать новый объект. " +
+    "НЕ используй для перемещения уже существующих объектов. " +
+    "Возвращает имя созданного объекта.")]    
+    public string CreateBoxAt(float x, float y, float z, string name)
     {
-        AIToolsStarter.Instance.AIToolsDispacther.CreateBoxAt(x, y, z);
+        return AIToolsStarter.Instance.AIToolsDispacther.CreateBoxAt(x, y, z, name);
     }
 
-    // [KernelFunction, Description("Ставит игровой объект на координаты X Y Z, на вход GameObject X Y Z")]
-    // public void SetToGameObjNewPos(GameObject obj, float x, float y, float z)
-    // {
-    //     obj.transform.position = new Vector3(x, y ,z);
-    // }
+[KernelFunction, Description(
+    "Перемещает УЖЕ СУЩЕСТВУЮЩИЙ объект с именем objName в координаты X Y Z. " +
+    "Используй, когда пользователь просит передвинуть/переместить/поставить объект. " +
+    "Возвращает true при успехе, false при ошибке.")]
+    public bool SetObjNewPosByName(String objName, float x, float y, float z)
+    {
+        return AIToolsStarter.Instance.AIToolsDispacther.SetObjNewPosByName(objName, x, y, z);
+    }
 
 }

@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using UnityEngine;
 
-public class AIToolsUnityDispatcher : MonoBehaviour, IAIToolsDispacther
+public class AIToolsUnityDispatcher : MonoBehaviour, IAITools
 {
     private SynchronizationContext _main;
 
@@ -13,29 +13,57 @@ public class AIToolsUnityDispatcher : MonoBehaviour, IAIToolsDispacther
             Debug.LogError("[Dispatcher] SynchronizationContext.Current == null");
     }
 
-    public void CreateBoxAt(float x, float y, float z)
+    public string CreateBoxAt(float x, float y, float z, string name)
     {
-        if (SynchronizationContext.Current == _main)
-        {
-            CreateBoxInternal(x, y, z);
-            return;
-        }
-
+        string tmp = "";
         Exception error = null;
         _main.Send(_ =>
         {
-            try { CreateBoxInternal(x, y, z); }
-            catch (Exception e) { error = e; }
+            try { 
+                Debug.Log("I perform CreateBoxAt in _main.Send (delegate)");
+                tmp = CreateBoxInternal(x, y, z, name); 
+                }
+            catch (Exception e) { 
+                Debug.Log(e);    
+                error = e; 
+            }        
         }, null);
 
         if (error != null) throw error;
+
+        return tmp;
     }
 
-    private void CreateBoxInternal(float x, float y, float z)
+    private string CreateBoxInternal(float x, float y, float z, string name="IM A FUCKING BOX CREATE BY AI")
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        go.name = "IM A FUCKING BOX CREATE BY AI";
-        go.transform.position = new Vector3(x, y, z);
-        Debug.Log("Box created " + go.name);
+        var gameObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        gameObj.name = name;
+        gameObj.transform.position = new Vector3(x, y, z);
+        Debug.Log("Box created " + gameObj.name + " ID: " + gameObj.GetInstanceID());
+
+        return gameObj.name;
     }
+
+    public bool SetObjNewPosByName(String objName, float x, float y, float z)
+    {
+        Exception error = null;
+        _main.Send(_ =>
+        {
+            try { SetObjNewPosByNameInternal(objName, x, y, z); }
+            catch (Exception e) { 
+                Debug.Log("ObjID " + objName + e);    
+                error = e; 
+            }
+        }, null);
+
+        if (error != null) return false;    
+
+        return true;
+    }
+
+    public void SetObjNewPosByNameInternal(String objName, float x, float y, float z)
+    {
+        GameObject.Find(objName).transform.position = new Vector3(x, y, z);
+    }
+
 }

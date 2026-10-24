@@ -10,7 +10,7 @@ public class AIToolsStarter : MonoBehaviour {
 
     public static AIStarter AIStarter { get; private set;}
     [SerializeField] AIToolsUnityDispatcher _AIToolsDispacther;
-    public IAIToolsDispacther AIToolsDispacther => _AIToolsDispacther;
+    public IAITools AIToolsDispacther => _AIToolsDispacther;
 
     void Awake()
     {
