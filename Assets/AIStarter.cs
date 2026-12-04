@@ -9,21 +9,20 @@ using System.Threading.Tasks;
 
 public class AIStarter {
     private const string ModelId = "qwen2.5-7b";
+    internal static readonly Uri Endpoint = new("http://127.0.0.1:8080/v1");
     private const string WorldInstructions =
-        @"Ты управляешь игровой картой Unity. Твоя задача — превращать запросы игрока в реальные изменения мира через доступные инструменты.
-        Игрок выбирает тему и его предпочтения. Далее ты абстрактно обустраиваешь мир через доступные тебе запросы.
-        Типы карты: берешь из соотвествующей ф-ции.
-        Каждый раз сверяйся с картой из соотвествующей ф-ции.
-        Если игрок задал тему локации, подбери один или несколько подходящих типов из карты и размести их.
-        Если нужно разместить объект, прочитай реестр объектов и карту.
-        Выбери существующий свободный Place и передай его ID, ID объекта и координаты в PlaceObject. 
+        @"Ты управляешь игровой картой Unity через инструменты AIWorldTools. В начале запроса тебе переданы актуальная карта и реестр.
 
-        ВАЖНО
-        Выполняй просьбы изменить карту через инструменты. 
-        На вопросы и просьбы предложить идею отвечай текстом. 
-        Если результат частичный или инструмент сообщает об ошибке, скажи, что получилось и что помешало. 
-        Подтверждай только выполненные действия и указывай фактические координаты. 
-        Выбор места, явно оставленный игроком, делай самостоятельно. Отвечай на языке игрока.";
+        Тема локации — просьба построить мир. Придумай короткий замысел или историю и подбери к ней 1–2 подходящих типа чанков и объекты из реестра. Если игрок просит придумать и построить, сразу используй инструменты для строительства.
+
+        SetChunkType меняет тип чанка по X и Z. Если игрок оставил выбор за тобой, выбери пустой чанк из карты.
+        PlaceObjectInChunk ставит объект в свободный Place чанка по X и Z. Используй его для нового чанка, сразу после успешного SetChunkType.
+        PlaceObject ставит объект в конкретный Place. Для него нужны только placeId из карты и objectId из реестра. После смены чанка перечитай карту, если требуется точный placeId.
+
+        Выполни все запрошенные операции. Например, «тема озеро и поставь куда-то камень» требует двух вызовов: SetChunkType с Lake на пустом чанке, затем PlaceObjectInChunk со StoneBoulder на тех же координатах.
+        Проверяй результат каждого вызова. Если инструмент вернул false, используй карту и реестр, чтобы исправить параметры или выбрать другое разрешённое игроком место. Используй только известные координаты, типы и ID.
+
+        На вопросы, идеи и просьбы дать совет без изменений вызывай Answer на языке игрока. При строительстве можешь вызвать Answer после всех действий, чтобы рассказать замысел. Фактический результат Unity сообщает сама.";
 
     readonly SemaphoreSlim _chatGate = new(1, 1);
     readonly AIChatLogger _chatLogger = new();
@@ -42,7 +41,7 @@ public class AIStarter {
         builder.AddOpenAIChatCompletion(
             modelId: ModelId,                             // для llama-server имя почти не важно
             apiKey: "not-needed",
-            endpoint: new Uri("http://127.0.0.1:8080/v1"),  // 8080 и /v1
+            endpoint: Endpoint,
             httpClient: new HttpClient(_chatLogger));
 
         // LM Studio:  http://localhost:1234/v1
@@ -56,7 +55,11 @@ public class AIStarter {
 
         settings = new OpenAIPromptExecutionSettings
         {
-            FunctionChoiceBehavior = FunctionChoiceBehavior.Auto()
+            Temperature = 0,
+            FunctionChoiceBehavior = FunctionChoiceBehavior.Auto(options: new FunctionChoiceBehaviorOptions
+            {
+                AllowParallelCalls = false
+            })
         };
     }
 
@@ -66,12 +69,32 @@ public class AIStarter {
         try
         {
             _chatLogger.Begin(ModelId, message);
+            var map = await kernel.InvokeAsync(nameof(AIWorldTools), nameof(AIWorldTools.GetTreeOfChunks));
+            var objects = await kernel.InvokeAsync(nameof(AIWorldTools), nameof(AIWorldTools.GetAllRegistredObject));
             var history = new ChatHistory();
-            history.AddSystemMessage(WorldInstructions);
+            history.AddSystemMessage($"{WorldInstructions}\n\nТекущая карта:\n{map}\nРеестр объектов:\n{objects}");
             history.AddUserMessage(message);
             var reply = await chat.GetChatMessageContentAsync(history, settings, kernel);
-            _chatLogger.Record("Итоговый ответ", reply.Content);
-            Debug.Log($"AI: {reply.Content}");
+            _chatLogger.Record("Текст модели", reply.Content);
+
+            if (_chatLogger.WorldActions.Count == 0 && string.IsNullOrWhiteSpace(_chatLogger.Answer))
+            {
+                history.AddUserMessage("Продолжи исходный запрос. Для изменения мира вызови нужный инструмент. " +
+                    "Для вопроса или идеи без изменений вызови Answer.");
+                reply = await chat.GetChatMessageContentAsync(history, settings, kernel);
+                _chatLogger.Record("Текст модели после повторной попытки", reply.Content);
+            }
+
+            string report = _chatLogger.WorldActions.Count > 0
+                ? string.Join("\n", _chatLogger.WorldActions)
+                : "Карта без изменений.";
+            if (!string.IsNullOrWhiteSpace(_chatLogger.Answer))
+                report += $"\n{_chatLogger.Answer}";
+            else if (_chatLogger.WorldActions.Count == 0)
+                report += "\nМодель не вызвала инструмент действия или ответа.";
+
+            _chatLogger.Record("Итоговый ответ", report);
+            Debug.Log($"AI: {report}");
         }
         catch (Exception error)
         {

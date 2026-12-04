@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8dcb7c891b4a4a8488c96a629fe117c9, type: 3}
+  m_Name: StoneBoulder
+  m_EditorClassIdentifier: Assembly-CSharp::AIAdaptedObject
+  _objectId: StoneBoulder
+  _description: A low gray boulder for lake shores, forest clearings, and other outdoor spots.
+  _prefab: {fileID: 100000, guid: 854426d223874126a746d34e5353869d, type: 3}

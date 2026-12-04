@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8dcb7c891b4a4a8488c96a629fe117c9, type: 3}
+  m_Name: SimpleCube
+  m_EditorClassIdentifier: Assembly-CSharp::AIAdaptedObject
+  _objectId: SimpleUnityCube
+  _description: Just a cube used any when you want
+  _prefab: {fileID: 6177453437330270899, guid: 7afaeb09291a80149b8ef97ccd163b4f, type: 3}
