@@ -5,5 +5,8 @@ public enum ChunkTypes
     Village = 2,
     Forest = 3,
     Lake = 4,
-    House = 5
+    House = 5,
+    Campground = 6,
+    FarmField = 7,
+    Ruins = 8
 }

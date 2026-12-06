@@ -44,6 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d11dd6da287ff742a9ce455fa78d8c5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Place
+  _placeId: 
   _description: Open ground in the center of the empty chunk.
   _isOccupied: 0
 --- !u!1 &5803428051236855411
@@ -93,8 +94,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Chunk
   _chunkType: 0
-  _places:
-  - {fileID: 2085819700170807289}
+  _places: []
 --- !u!1 &7927406980892388782
 GameObject:
   m_ObjectHideFlags: 0

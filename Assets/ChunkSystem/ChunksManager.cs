@@ -34,6 +34,25 @@ public class ChunksManager : MonoBehaviour
         GenerateChunks(_countLength, _countWidth);
     }
 
+    private void OnEnable()
+    {
+        AIStarter.AIGetAnswer += CheckEmptyChunkAvailable;
+    }
+
+    private void OnDisable()
+    {
+        AIStarter.AIGetAnswer -= CheckEmptyChunkAvailable;
+    }
+
+    private void CheckEmptyChunkAvailable(List<Vector2Int> emptyChunks)
+    {
+        foreach (Vector2Int coordinate in _registeredChunks.Keys)
+        {
+            if (IsFreeChunk(coordinate))
+                emptyChunks.Add(coordinate);
+        }
+    }
+
     public void RegisterPlace(Place place)
     {
         _placeRegister.Add(place.ID, place);

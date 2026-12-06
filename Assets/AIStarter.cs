@@ -3,6 +3,8 @@ using Microsoft.SemanticKernel;
 using Microsoft.SemanticKernel.ChatCompletion;
 using Microsoft.SemanticKernel.Connectors.OpenAI;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,10 +12,11 @@ using System.Threading.Tasks;
 public class AIStarter {
     private const string ModelId = "qwen2.5-7b";
     internal static readonly Uri Endpoint = new("http://127.0.0.1:8080/v1");
+    public static event Action<List<Vector2Int>> AIGetAnswer;
     private const string WorldInstructions =
         @"Ты управляешь игровой картой Unity через инструменты AIWorldTools. В начале запроса тебе переданы актуальная карта и реестр.
 
-        Тема локации — просьба построить мир. Придумай короткий замысел или историю и подбери к ней 1–2 подходящих типа чанков и объекты из реестра. Если игрок просит придумать и построить, сразу используй инструменты для строительства.
+        Тема локации — просьба построить мир. Придумай короткий замысел или историю и заполни ВСЮ карту чанками подходящими под эту тему. Если игрок просит придумать и построить, сразу используй инструменты для строительства.
 
         SetChunkType меняет тип чанка по X и Z. Если игрок оставил выбор за тобой, выбери пустой чанк из карты.
         PlaceObjectInChunk ставит объект в свободный Place чанка по X и Z. Используй его для нового чанка, сразу после успешного SetChunkType.
@@ -69,11 +72,8 @@ public class AIStarter {
         try
         {
             _chatLogger.Begin(ModelId, message);
-            var map = await kernel.InvokeAsync(nameof(AIWorldTools), nameof(AIWorldTools.GetTreeOfChunks));
             var objects = await kernel.InvokeAsync(nameof(AIWorldTools), nameof(AIWorldTools.GetAllRegistredObject));
-            var history = new ChatHistory();
-            history.AddSystemMessage($"{WorldInstructions}\n\nТекущая карта:\n{map}\nРеестр объектов:\n{objects}");
-            history.AddUserMessage(message);
+            var history = await CreateHistory(message, objects);
             var reply = await chat.GetChatMessageContentAsync(history, settings, kernel);
             _chatLogger.Record("Текст модели", reply.Content);
 
@@ -85,6 +85,7 @@ public class AIStarter {
                 _chatLogger.Record("Текст модели после повторной попытки", reply.Content);
             }
 
+            int remainingChunks = await FillEmptyChunks(message, objects);
             string report = _chatLogger.WorldActions.Count > 0
                 ? string.Join("\n", _chatLogger.WorldActions)
                 : "Карта без изменений.";
@@ -92,6 +93,8 @@ public class AIStarter {
                 report += $"\n{_chatLogger.Answer}";
             else if (_chatLogger.WorldActions.Count == 0)
                 report += "\nМодель не вызвала инструмент действия или ответа.";
+            if (remainingChunks > 0)
+                report += $"\nОсталось свободных пустых чанков: {remainingChunks}.";
 
             _chatLogger.Record("Итоговый ответ", report);
             Debug.Log($"AI: {report}");
@@ -107,5 +110,40 @@ public class AIStarter {
         {
             _chatGate.Release();
         }
+    }
+
+    private async Task<ChatHistory> CreateHistory(string message, FunctionResult objects)
+    {
+        var map = await kernel.InvokeAsync(nameof(AIWorldTools), nameof(AIWorldTools.GetTreeOfChunks));
+        var history = new ChatHistory();
+        history.AddSystemMessage($"{WorldInstructions}\n\nТекущая карта:\n{map}\nРеестр объектов:\n{objects}");
+        history.AddUserMessage(message);
+        return history;
+    }
+
+    private async Task<int> FillEmptyChunks(string message, FunctionResult objects)
+    {
+        var emptyChunks = new List<Vector2Int>();
+        AIGetAnswer?.Invoke(emptyChunks);
+
+        while (emptyChunks.Count > 0)
+        {
+            int previousCount = emptyChunks.Count;
+            string coordinates = string.Join(", ", emptyChunks.Select(chunk => $"({chunk.x}, {chunk.y})"));
+            string request = $"{message}\n\nПродолжи с учётом исходного запроса и актуальной карты. " +
+                $"Заполни все свободные пустые чанки по координатам (X, Z): {coordinates}. " +
+                "Для каждого вызови SetChunkType с подходящим зарегистрированным типом, кроме Empty. " +
+                "Сохрани остальные чанки и уже размещённые объекты.";
+            var history = await CreateHistory(request, objects);
+            var reply = await chat.GetChatMessageContentAsync(history, settings, kernel);
+            _chatLogger.Record("Текст модели после запроса на заполнение чанков", reply.Content);
+
+            emptyChunks.Clear();
+            AIGetAnswer?.Invoke(emptyChunks);
+            if (emptyChunks.Count >= previousCount)
+                break;
+        }
+
+        return emptyChunks.Count;
     }
 }
